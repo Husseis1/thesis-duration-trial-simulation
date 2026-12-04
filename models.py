@@ -52,3 +52,41 @@ def km_rmst_var(fit, tau):
         a = total - km_rmst(fit, times[i])
         v += a ** 2 * d[i] / (n[i] * (n[i] - d[i]))
     return v
+
+
+def cox_fit(n0, n1, d0, d1):
+    d = d0 + d1
+    b = 0.0
+    for it in range(50):
+        p = n1 * np.exp(b) / (n0 + n1 * np.exp(b))
+        score = np.sum(d1 - d * p)
+        info = np.sum(d * p * (1 - p))
+        b = b + score / info
+        if abs(score / info) < 1e-10:
+            break
+    p = n1 * np.exp(b) / (n0 + n1 * np.exp(b))
+    se = 1 / np.sqrt(np.sum(d * p * (1 - p)))
+    return b, se
+
+
+def cox(group, time, event, start=0, end=np.inf):
+    k = event & (time > start) & (time <= end)
+    t_ev = np.sort(time[k])
+    g_ev = group[k][np.argsort(time[k])]
+    t0 = np.sort(time[group == 0])
+    t1 = np.sort(time[group == 1])
+    n0 = len(t0) - np.searchsorted(t0, t_ev)
+    n1 = len(t1) - np.searchsorted(t1, t_ev)
+    return cox_fit(n0.astype(float), n1.astype(float), (g_ev == 0).astype(float), (g_ev == 1).astype(float))
+
+
+def cox_treatment(time, event, drug_end):
+    on = time < drug_end
+    order = np.argsort(time[event])
+    t_ev = time[event][order]
+    on_ev = on[event][order]
+    t_all = np.sort(time)
+    t_on = np.sort(np.minimum(time, drug_end))
+    n = len(t_all) - np.searchsorted(t_all, t_ev)
+    n1 = len(t_on) - np.searchsorted(t_on, t_ev)
+    return cox_fit((n - n1).astype(float), n1.astype(float), (~on_ev).astype(float), on_ev.astype(float))
