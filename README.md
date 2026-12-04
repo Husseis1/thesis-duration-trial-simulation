@@ -7,7 +7,7 @@ Run
     pip install -r requirements.txt
     python main.py
 
-`main.py` prints the tables and saves the figures to `figures/`. `analysis.ipynb` is a short notebook with the same models. It runs on its own, without the other files.
+`main.py` prints the tables and saves the figures to `figures/`. `analysis.ipynb` is a short notebook with the same models. It runs on its own, without the other files, and also makes the figures of the thesis.
 
 Files
 
