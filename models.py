@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.special import expit
 
 
 def km(time, event):
@@ -117,3 +118,77 @@ def cox_rmst(t_ev, H, tau):
     x = np.concatenate([[0], t_ev[k], [tau]])
     y = np.exp(-np.concatenate([[0], H[k]]))
     return np.sum(y * np.diff(x))
+
+
+def person_periods(group, time, event, drug_end, follow, width=1):
+    counts = {}
+    for i in range(len(time)):
+        end = np.floor(follow[i] / width) * width
+        ev = event[i] and time[i] <= end
+        if ev:
+            last = int(np.ceil(time[i] / width))
+        else:
+            last = int(end / width)
+        for j in range(1, last + 1):
+            on = int((j - 1) * width < drug_end[i])
+            key = (j, int(group[i]), on)
+            if key not in counts:
+                counts[key] = [0, 0]
+            counts[key][0] += 1
+            if ev and j == last:
+                counts[key][1] += 1
+    keys = sorted(counts)
+    j = np.array([k[0] for k in keys])
+    g = np.array([k[1] for k in keys])
+    on = np.array([k[2] for k in keys])
+    n = np.array([counts[k][0] for k in keys], dtype=float)
+    y = np.array([counts[k][1] for k in keys], dtype=float)
+    return j, g, on, n, y
+
+
+def bernoulli(pp, model, width=1, cuts=(12, 36)):
+    j, g, on, n, y = pp
+    K = j.max()
+    X0 = np.zeros((len(j), K))
+    X0[np.arange(len(j)), j - 1] = 1
+    if model == "group":
+        X1 = g.reshape(-1, 1).astype(float)
+    elif model == "periods":
+        m = j * width
+        X1 = np.column_stack([g * (m <= cuts[0]), g * ((m > cuts[0]) & (m <= cuts[1])), g * (m > cuts[1])]).astype(float)
+    else:
+        X1 = on.reshape(-1, 1).astype(float)
+    X = np.hstack([X0, X1])
+    r = np.bincount(j - 1, weights=y) / np.bincount(j - 1, weights=n)
+    r = np.clip(r, 1e-6, 1 - 1e-6)
+    b = np.concatenate([np.log(r / (1 - r)), np.zeros(X1.shape[1])])
+    for it in range(100):
+        p = expit(X.dot(b))
+        W = n * p * (1 - p)
+        I = X.T.dot(X * W[:, None])
+        step = np.linalg.solve(I, X.T.dot(y - n * p))
+        b = b + step
+        if np.max(np.abs(step)) < 1e-10:
+            break
+    p = expit(X.dot(b))
+    I = X.T.dot(X * (n * p * (1 - p))[:, None])
+    return b, np.linalg.inv(I), K
+
+
+def bernoulli_survival(b, K, model, cuts=(12, 36)):
+    a = b[..., :K]
+    if model == "group":
+        shift = b[..., K:K + 1] * np.ones(K)
+    else:
+        m = np.arange(1, K + 1)
+        period = np.where(m <= cuts[0], 0, np.where(m <= cuts[1], 1, 2))
+        shift = b[..., K:][..., period]
+    s0 = np.cumprod(1 - expit(a), axis=-1)
+    s1 = np.cumprod(1 - expit(a + shift), axis=-1)
+    ones = np.ones(s0.shape[:-1] + (1,))
+    return np.concatenate([ones, s0], axis=-1), np.concatenate([ones, s1], axis=-1)
+
+
+def rmst_discrete(s, tau):
+    tau = int(tau)
+    return np.sum((s[..., :tau] + s[..., 1:tau + 1]) / 2, axis=-1)
