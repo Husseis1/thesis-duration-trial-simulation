@@ -90,3 +90,30 @@ def cox_treatment(time, event, drug_end):
     n = len(t_all) - np.searchsorted(t_all, t_ev)
     n1 = len(t_on) - np.searchsorted(t_on, t_ev)
     return cox_fit((n - n1).astype(float), n1.astype(float), (~on_ev).astype(float), on_ev.astype(float))
+
+
+def cox_survival(group, time, event, betas, cuts):
+    t_ev = np.sort(time[event])
+    t0 = np.sort(time[group == 0])
+    t1 = np.sort(time[group == 1])
+    n0 = len(t0) - np.searchsorted(t0, t_ev)
+    n1 = len(t1) - np.searchsorted(t1, t_ev)
+    edges = np.array([0] + list(cuts) + [np.inf])
+    period = np.searchsorted(edges, t_ev) - 1
+    hr = np.exp(np.array(betas)[period])
+    dl = 1.0 / (n0 + n1 * hr)
+    return t_ev, np.cumsum(dl), np.cumsum(dl * hr)
+
+
+def cox_surv_at(t_ev, H, t):
+    i = np.searchsorted(t_ev, t, side="right") - 1
+    if i < 0:
+        return 1.0
+    return np.exp(-H[i])
+
+
+def cox_rmst(t_ev, H, tau):
+    k = t_ev <= tau
+    x = np.concatenate([[0], t_ev[k], [tau]])
+    y = np.exp(-np.concatenate([[0], H[k]]))
+    return np.sum(y * np.diff(x))
