@@ -83,6 +83,7 @@ print("true HR of taking the drug: %.3f" % h_true)
 
 plt.rcParams["font.family"] = "serif"
 plt.rcParams["font.size"] = 9
+plt.rcParams["figure.dpi"] = 200
 titles = ["Scenario A: equal patient risk", "Scenario B: varying patient risk"]
 
 fig, ax = plt.subplots(1, 2, figsize=(6.3, 2.7), sharey=True)
@@ -122,6 +123,7 @@ for i, scen in enumerate(["A", "B"]):
     ax[i].axhline(1, color="gray", lw=0.8)
     ax[i].plot([3.65, 4.35], [h_true, h_true], "k--", lw=1, label="True effect of taking the drug")
     ax[i].set_yscale("log")
+    ax[i].set_ylim(0.25, 1.6)
     ax[i].set_yticks([0.3, 0.5, 0.7, 1.0, 1.5])
     ax[i].set_yticklabels(["0.3", "0.5", "0.7", "1.0", "1.5"])
     ax[i].minorticks_off()
